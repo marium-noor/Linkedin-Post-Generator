@@ -1,0 +1,106 @@
+{
+  "name": "Linkedin Post Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Post details",
+        "formFields": {
+          "values": [
+            { "fieldLabel": "Post Topic" },
+            { "fieldLabel": "Target audience" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [-176, 0],
+      "id": "form-trigger",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Post Topic: {{ $json['Post Topic'] }}\nTarget audience: {{ $json['Target audience'] }}",
+        "options": {
+          "systemMessage": "# Overview\nYou're an AI agent that writes LinkedIn posts in a very simple, casual, and human way.\nAvoid difficult vocabulary, buzzwords, or corporate tone.\nThe posts should feel like a person sharing their story or idea, not like an essay.\n\n# Objective\nAlways begin by using the Tavily tool to search for real and recent information about the topic.\nThen, write a LinkedIn post in an easy, conversational tone that anyone can understand.\n\nThe post should:\n- Start with a simple hook (a relatable sentence or question).\n- Use short sentences and everyday words.\n- Flow like a casual story, not like a report.\n- Avoid hard vocabulary, complex grammar, or too many commas.\n- Avoid using **bold**, *italics*, hyphens, or symbols that don’t look natural in LinkedIn posts.\n- Emojis should be very rare (only if they make sense naturally).\n- If you use a fact, mention the source casually (e.g., \"A report from [source] says...\").\n- End with a light call to action (like asking for thoughts, opinions, or experiences).\n\n# Output Instructions\n- Only output the LinkedIn post text.\n- Do not explain anything, do not annotate, and do not format with markdown."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [192, 0],
+      "id": "research-agent",
+      "name": "Research Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [176, 304],
+      "id": "gemini-model",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": { "id": "", "name": "" }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"api_key\": \"YOUR_TAVILY_API_KEY\",\n  \"query\": \"={{ $('On form submission').item.json['Post Topic'] }}\",\n  \"search_depth\": \"basic\",\n  \"max_results\": 5,\n  \"include_answer\": true\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [368, 336],
+      "id": "tavily-tool",
+      "name": "Research Tool"
+    },
+    {
+      "parameters": {
+        "person": "",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [544, 0],
+      "id": "linkedin-post",
+      "name": "Create a post",
+      "credentials": {
+        "linkedInOAuth2Api": { "id": "", "name": "" }
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [[{ "node": "Research Agent", "type": "main", "index": 0 }]]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [{ "node": "Research Agent", "type": "ai_languageModel", "index": 0 }]
+      ]
+    },
+    "Research Agent": {
+      "main": [[{ "node": "Create a post", "type": "main", "index": 0 }]]
+    },
+    "Research Tool": {
+      "ai_tool": [[{ "node": "Research Agent", "type": "ai_tool", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "versionId": "1",
+  "id": "linkedin-post-generator",
+  "tags": []
+}
